@@ -204,3 +204,7 @@ ul.upc{margin:0;padding-left:18px}
 .rep-card{border-left:4px solid #ec4899}
 .rep-card .rep-line{display:flex;gap:8px;align-items:center;margin:0 0 8px}
 .rep-card .rep-line input{width:64px}
+.rep-card{padding-top:8px;padding-bottom:8px}
+.rep-card .rep-line{margin:0 0 4px}
+.rep-card .rep-line label{display:flex;flex-direction:row;align-items:center;gap:8px;white-space:nowrap;margin:0}
+.rep-card .rep-line input{width:70px;padding:4px 8px}

@@ -241,7 +241,7 @@
   /* ---------- bilan ---------- */
   function buildBilan() {
     T.$('#bilanBody').innerHTML =
-      '<div class="card rep-card"><h3>🩷 Déjà repassé plus de <span id="repN"></span> fois</h3>' +
+      '<div class="card rep-card"><h3 style="margin-bottom:6px">🩷 Déjà repassé plus de <span id="repN"></span> fois</h3>' +
         '<div class="rep-line"><label>Seuil : plus de <input id="repSeuil" type="number" min="1" max="50" inputmode="numeric"> passages</label></div>' +
         '<div id="repBox"></div></div>' +
       '<div class="grid" id="kpiBox"></div><div id="kpiDetail"></div>' +
@@ -378,13 +378,8 @@
       var seuil = T.store.getParams().rep, inp = T.$('#repSeuil');
       T.$('#repN').textContent = seuil;
       if (inp && document.activeElement !== inp) inp.value = seuil;
-      var l = T.store.manyVisited();
-      T.$('#repBox').innerHTML = l.length
-        ? '<p style="margin:0 0 6px"><b>' + l.length + '</b> habitation(s) en rose sur la carte (non terminées)</p>' +
-          '<table><tr><th>Adresse</th><th>Passages</th><th>Statut</th></tr>' + l.map(function (h) {
-            return '<tr data-rep="' + h.id + '" style="cursor:pointer"><td>' + T.esc(h.street + ' ' + h.number + (h.unit ? ' · ' + h.unit : '')) + '</td><td>' + h.visits.length + '</td><td>' + T.esc(T.STATUS[h.status].label) + '</td></tr>';
-          }).join('') + '</table>'
-        : '<p class="hint">Aucune habitation non terminée visitée plus de ' + seuil + ' fois.</p>';
+      var n = T.store.manyVisited().length;
+      T.$('#repBox').innerHTML = '<small class="hint">' + n + ' habitation(s) en rose (non terminées). Touche le bloc « Repassées plus de ' + seuil + ' fois » plus bas pour la liste par quartier.</small>';
     })();
     var s = T.store.stats();
     var allH = T.store.all(), nOver = T.store.manyVisited().length, seuil = T.store.getParams().rep;
