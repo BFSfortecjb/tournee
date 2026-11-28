@@ -383,8 +383,7 @@
     })();
     var s = T.store.stats();
     var allH = T.store.all(), nOver = T.store.manyVisited().length, seuil = T.store.getParams().rep;
-    var kpis = [['Habitations', s.total, '#1d2024', 'all']].concat(T.STATUS_ORDER.map(function (k) { return [T.STATUS[k].label, s[k], T.STATUS[k].color, k]; }));
-    kpis.push(['À repasser (général)', s.repasser, '#f0952b', 'repasser']);
+    var kpis = [['Habitations', s.total, '#1d2024', 'all']].concat(T.STATUS_ORDER.map(function (k) { return [k === 'repasser' ? 'À repasser (général)' : T.STATUS[k].label, s[k], T.STATUS[k].color, k]; }));
     kpis.push(['À repasser (sans les + de ' + seuil + ' passages)', s.repasser - allH.filter(function (h) { return h.status === 'repasser' && T.store.overRep(h); }).length, '#f0952b', 'repasser_hors']);
     kpis.push(['Repassées plus de ' + seuil + ' fois', nOver, '#ec4899', 'over']);
     T.$('#kpiBox').innerHTML = kpis.map(function (k) {
