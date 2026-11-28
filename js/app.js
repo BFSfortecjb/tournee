@@ -241,7 +241,7 @@
   /* ---------- bilan ---------- */
   function buildBilan() {
     T.$('#bilanBody').innerHTML =
-      '<div class="card rep-card"><h3 style="margin-bottom:6px">🩷 Déjà repassé plus de <span id="repN"></span> fois</h3>' +
+      '<div class="card rep-card"><h3 style="margin-bottom:6px">Déjà repassé plus de <span id="repN"></span> fois</h3>' +
         '<div class="rep-line"><label>Seuil : plus de <input id="repSeuil" type="number" min="1" max="50" inputmode="numeric"> passages</label></div>' +
         '<div id="repBox"></div></div>' +
       '<div class="grid" id="kpiBox"></div><div id="kpiDetail"></div>' +
