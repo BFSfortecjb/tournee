@@ -169,9 +169,6 @@
     T.$('#fCount').value = 1;
     T.$('#fDog').checked = !!(h && h.dog);
     T.$('#fFF').checked = !!(h && h.ff);
-    T.$('#fPro').checked = !!(h && h.pro);
-    T.$('#fHours').value = h && h.pro ? (h.hours || '') : '';
-    T.$('#rowHours').classList.toggle('hidden', !(h && h.pro));
     T.$('#fPay').value = h && h.pay || '';
     T.$('#fAmount').value = h && h.pay && h.pay !== 'gratuit' && h.amount != null ? String(h.amount).replace('.', ',') : '';
     T.$('#fMotif').value = h && h.motif || '';
@@ -212,13 +209,13 @@
     var number = T.$('#fNumber').value.trim();
     var unit = T.$('#fUnit').value.trim();
     var note = T.$('#fNote').value.trim();
-    var dog = T.$('#fDog').checked, ff = T.$('#fFF').checked, pro = T.$('#fPro').checked, hours = pro ? T.$('#fHours').value.trim() : '';
+    var dog = T.$('#fDog').checked, ff = T.$('#fFF').checked;
     if (!street && !number) { T.toast('Indiquez au moins une rue ou un numéro'); return; }
     var don = readDon();
     if (!don) return;
     if (don.pay && status !== 'passe') { T.toast('Un don se saisit avec le statut « Passé »'); return; }
     if (cur.id) {
-      T.store.update(cur.id, { street: street, number: number, unit: unit, note: note, dog: dog, ff: ff, pro: pro, hours: hours, status: status,
+      T.store.update(cur.id, { street: street, number: number, unit: unit, note: note, dog: dog, ff: ff, status: status,
         pay: don.pay, amount: don.amount, cal: don.cal, motif: don.motif, donor: don.donor, receipt: don.receipt, email: don.email, souche: don.souche }, { visit: true });
     } else {
       var count = Math.max(1, Math.min(60, parseInt(T.$('#fCount').value, 10) || 1));
@@ -227,12 +224,12 @@
           return (h.unit || '').toLowerCase() === unit.toLowerCase();
         });
         if (dup) { T.toast('Cette habitation existe déjà : précisez le logement (ex. Apt 2)'); return; }
-        T.store.add({ street: street, number: number, unit: unit, note: note, dog: dog, ff: ff, pro: pro, hours: hours, status: status, lat: cur.lat, lng: cur.lng,
+        T.store.add({ street: street, number: number, unit: unit, note: note, dog: dog, ff: ff, status: status, lat: cur.lat, lng: cur.lng,
           pay: don.pay, amount: don.amount, cal: don.cal, motif: don.motif, donor: don.donor, receipt: don.receipt, email: don.email, souche: don.souche });
       } else {
         // Immeuble : plusieurs logements créés d'un coup à la même adresse
         for (var i = 1; i <= count; i++) {
-          T.store.add({ street: street, number: number, unit: (unit ? unit + ' ' : 'Logt ') + i, note: note, dog: dog, ff: ff, pro: pro, hours: hours, status: status, lat: cur.lat, lng: cur.lng });
+          T.store.add({ street: street, number: number, unit: (unit ? unit + ' ' : 'Logt ') + i, note: note, dog: dog, ff: ff, status: status, lat: cur.lat, lng: cur.lng });
         }
       }
     }
@@ -268,14 +265,6 @@
         '<button id="btnReset" class="btn-danger" type="button">Tout effacer</button></div></div>' +
       '<p class="hint" style="text-align:center">Version ' + T.VERSION + ' · © Jérémy Bizeul / Vigie-lance</p>';
 
-    T.$('#kpiBox').addEventListener('click', function (e) {
-      var b = e.target.closest('[data-kpi]'); if (!b) return;
-      var k = b.getAttribute('data-kpi'); kpiSel = kpiSel === k ? '' : k; renderBilan();
-    });
-    T.$('#kpiDetail').addEventListener('click', function (e) {
-      if (e.target.closest('#kpiClose')) { kpiSel = ''; renderBilan(); return; }
-      var r = e.target.closest('[data-kh]'); if (r) openSheet(r.getAttribute('data-kh'));
-    });
     T.$('#repSeuil').addEventListener('change', function () {
       var n = parseInt(this.value, 10);
       if (!(n >= 1)) { this.value = T.store.getParams().rep; return; }
@@ -284,6 +273,14 @@
     T.$('#repBox').addEventListener('click', function (e) {
       var r = e.target.closest('[data-rep]');
       if (r) openSheet(r.getAttribute('data-rep'));
+    });
+    T.$('#kpiBox').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-kpi]'); if (!b) return;
+      var k = b.getAttribute('data-kpi'); kpiSel = kpiSel === k ? '' : k; renderBilan();
+    });
+    T.$('#kpiDetail').addEventListener('click', function (e) {
+      if (e.target.closest('#kpiClose')) { kpiSel = ''; renderBilan(); return; }
+      var r = e.target.closest('[data-kh]'); if (r) openSheet(r.getAttribute('data-kh'));
     });
     T.$('#btnSyNow').addEventListener('click', function () {
       if (!T.sync.isOn()) { T.toast('Non connecté'); return; }
@@ -422,8 +419,7 @@
       ? '<table><tr><th>Secteur</th><th>Passé</th><th>À repasser</th><th>Refus</th><th>Inhab.</th><th>Reste</th></tr>' +
         sk.sort(function (a, b) { return a === 'Hors secteur' ? 1 : b === 'Hors secteur' ? -1 : a.localeCompare(b, 'fr'); }).map(function (k) {
           var x = bs[k];
-          var ow = (T.store.sectors().filter(function (z) { return z.name === k; })[0] || {}).owner;
-          return '<tr><td>' + T.esc(k) + (ow ? ' <em>(' + T.esc(ow) + ')</em>' : '') + ' <small>(' + (x.total - x.todo) + '/' + x.total + ')</small></td><td>' + x.passe + '</td><td>' + x.repasser + '</td><td>' + x.refus + '</td><td>' + x.inhabite + '</td><td>' + x.todo + '</td></tr>';
+          return '<tr><td>' + T.esc(k) + ' <small>(' + (x.total - x.todo) + '/' + x.total + ')</small></td><td>' + x.passe + '</td><td>' + x.repasser + '</td><td>' + x.refus + '</td><td>' + x.inhabite + '</td><td>' + x.todo + '</td></tr>';
         }).join('') + '</table>'
       : '<p class="hint">Aucun secteur créé : Liste → Secteurs.</p>';
     T.$('#accountTxt').textContent = T.sync.user() ? 'Connecté : ' + T.sync.user() : 'Non connecté';
@@ -440,15 +436,7 @@
     buildBilan();
     if (T.stats) T.stats.init();
     bindLogin();
-
     // La case « chien » s'enregistre tout de suite pour une habitation existante
-    T.$('#fPro').addEventListener('change', function () {
-      T.$('#rowHours').classList.toggle('hidden', !this.checked);
-      if (cur && cur.id) { T.store.update(cur.id, { pro: this.checked, hours: this.checked ? T.$('#fHours').value.trim() : '' }); T.toast(this.checked ? '🏪 Professionnel noté' : 'Professionnel retiré'); }
-    });
-    T.$('#fHours').addEventListener('change', function () {
-      if (cur && cur.id && T.$('#fPro').checked) T.store.update(cur.id, { hours: this.value.trim() });
-    });
     T.$('#fFF').addEventListener('change', function () {
       if (cur && cur.id) { T.store.update(cur.id, { ff: this.checked }); T.toast(this.checked ? '🧑‍🚒 Ancien pompier noté' : 'Ancien pompier retiré'); }
     });

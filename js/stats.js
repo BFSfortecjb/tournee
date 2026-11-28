@@ -27,7 +27,6 @@
   function visits() {
     var out = [];
     T.store.all().forEach(function (h) {
-      if (h.pro) return;                                       // pros : horaires fixes, hors stats de présence
       (h.visits || []).forEach(function (v) {
         if (!v.d || String(v.d).length < 16) return;           // date seule : pas d'heure connue
         if (v.s !== 'passe' && v.s !== 'refus' && v.s !== 'repasser') return;
@@ -70,7 +69,6 @@
   // Maisons restant à voir (pas visité ou à repasser) dans le périmètre choisi
   function remaining() {
     return T.store.all().filter(function (h) {
-      if (h.pro) return false;
       if (h.status !== 'todo' && h.status !== 'repasser') return false;
       if (sel.zone !== 'all') { var z = T.store.zoneOf(h.street); if (sel.zone === '_none' ? z : z !== sel.zone) return false; }
       if (sel.quartier !== 'all') { var q = (T.quartierOf && T.quartierOf(h.street)) || ''; if (sel.quartier === '_none' ? q : q !== sel.quartier) return false; }
@@ -260,18 +258,7 @@
     box.innerHTML = html;
   }
 
-  function renderPros() {
-    var box = T.$('#proBox'); if (!box) return;
-    var pros = T.store.all().filter(function (h) { return h.pro; }).sort(function (a, b) {
-      return (a.street || '').localeCompare(b.street || '') || String(a.number).localeCompare(String(b.number), 'fr', { numeric: true });
-    });
-    if (!pros.length) { box.innerHTML = '<p class="hint">Aucun professionnel noté. Dans la fiche d\'une adresse, cochez « 🏪 Professionnel » et indiquez ses horaires.</p>'; return; }
-    box.innerHTML = '<p class="hint">Exclus des statistiques de présence (horaires fixes). ' + pros.length + ' professionnel(s).</p><ul class="upc">' + pros.map(function (h) {
-      return '<li><b>' + T.esc(h.street) + ' ' + T.esc(h.number) + '</b>' + (h.note ? ' — ' + T.esc(h.note) : '') + '<br><span class="hint">' + (h.hours ? '🕐 ' + T.esc(h.hours) : 'Horaires non renseignés') + '</span></li>';
-    }).join('') + '</ul>';
-  }
-
-  function render() { renderPres(); renderEvents(); renderImpact(); renderPros(); }
+  function render() { renderPres(); renderEvents(); renderImpact(); }
 
   function init() {
     var body = T.$('#statsBody');
@@ -279,8 +266,7 @@
     body.innerHTML =
       '<div class="card"><h3>Présence : jours et horaires</h3><div id="presBox"></div></div>' +
       '<div class="card"><h3>Événements de la commune</h3><div id="evBox"></div></div>' +
-      '<div class="card"><h3>Effet des événements sur la présence</h3><div id="impBox"></div></div>' +
-      '<div class="card"><h3>🏪 Professionnels (horaires d\'ouverture)</h3><div id="proBox"></div></div>';
+      '<div class="card"><h3>Effet des événements sur la présence</h3><div id="impBox"></div></div>';
     var box = T.$('#presBox');
     box.addEventListener('change', function (e) {
       if (e.target.id === 'presSec') { sel.sector = e.target.value; renderPres(); }
