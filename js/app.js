@@ -169,6 +169,9 @@
     T.$('#fCount').value = 1;
     T.$('#fDog').checked = !!(h && h.dog);
     T.$('#fFF').checked = !!(h && h.ff);
+    T.$('#fPro').checked = !!(h && h.pro);
+    T.$('#fHours').value = h && h.pro ? (h.hours || '') : '';
+    T.$('#rowHours').classList.toggle('hidden', !(h && h.pro));
     T.$('#fPay').value = h && h.pay || '';
     T.$('#fAmount').value = h && h.pay && h.pay !== 'gratuit' && h.amount != null ? String(h.amount).replace('.', ',') : '';
     T.$('#fMotif').value = h && h.motif || '';
@@ -209,13 +212,13 @@
     var number = T.$('#fNumber').value.trim();
     var unit = T.$('#fUnit').value.trim();
     var note = T.$('#fNote').value.trim();
-    var dog = T.$('#fDog').checked, ff = T.$('#fFF').checked;
+    var dog = T.$('#fDog').checked, ff = T.$('#fFF').checked, pro = T.$('#fPro').checked, hours = pro ? T.$('#fHours').value.trim() : '';
     if (!street && !number) { T.toast('Indiquez au moins une rue ou un numéro'); return; }
     var don = readDon();
     if (!don) return;
     if (don.pay && status !== 'passe') { T.toast('Un don se saisit avec le statut « Passé »'); return; }
     if (cur.id) {
-      T.store.update(cur.id, { street: street, number: number, unit: unit, note: note, dog: dog, ff: ff, status: status,
+      T.store.update(cur.id, { street: street, number: number, unit: unit, note: note, dog: dog, ff: ff, pro: pro, hours: hours, status: status,
         pay: don.pay, amount: don.amount, cal: don.cal, motif: don.motif, donor: don.donor, receipt: don.receipt, email: don.email, souche: don.souche }, { visit: true });
     } else {
       var count = Math.max(1, Math.min(60, parseInt(T.$('#fCount').value, 10) || 1));
@@ -224,12 +227,12 @@
           return (h.unit || '').toLowerCase() === unit.toLowerCase();
         });
         if (dup) { T.toast('Cette habitation existe déjà : précisez le logement (ex. Apt 2)'); return; }
-        T.store.add({ street: street, number: number, unit: unit, note: note, dog: dog, ff: ff, status: status, lat: cur.lat, lng: cur.lng,
+        T.store.add({ street: street, number: number, unit: unit, note: note, dog: dog, ff: ff, pro: pro, hours: hours, status: status, lat: cur.lat, lng: cur.lng,
           pay: don.pay, amount: don.amount, cal: don.cal, motif: don.motif, donor: don.donor, receipt: don.receipt, email: don.email, souche: don.souche });
       } else {
         // Immeuble : plusieurs logements créés d'un coup à la même adresse
         for (var i = 1; i <= count; i++) {
-          T.store.add({ street: street, number: number, unit: (unit ? unit + ' ' : 'Logt ') + i, note: note, dog: dog, ff: ff, status: status, lat: cur.lat, lng: cur.lng });
+          T.store.add({ street: street, number: number, unit: (unit ? unit + ' ' : 'Logt ') + i, note: note, dog: dog, ff: ff, pro: pro, hours: hours, status: status, lat: cur.lat, lng: cur.lng });
         }
       }
     }
@@ -241,7 +244,10 @@
   /* ---------- bilan ---------- */
   function buildBilan() {
     T.$('#bilanBody').innerHTML =
-      '<div class="grid" id="kpiBox"></div>' +
+      '<div class="card rep-card"><h3>🩷 Déjà repassé plus de <span id="repN"></span> fois</h3>' +
+        '<div class="rep-line"><label>Seuil : plus de <input id="repSeuil" type="number" min="1" max="50" inputmode="numeric"> passages</label></div>' +
+        '<div id="repBox"></div></div>' +
+      '<div class="grid" id="kpiBox"></div><div id="kpiDetail"></div>' +
       '<div class="card"><h3>Avancement</h3><div class="bar" id="barBox"></div><small id="barTxt" class="hint"></small></div>' +
       '<div class="card"><h3>Par équipe</h3><div id="teamBox"></div></div>' +
       '<div class="card"><h3>Par secteur</h3><div id="sectorBox2"></div></div>' +
@@ -262,6 +268,23 @@
         '<button id="btnReset" class="btn-danger" type="button">Tout effacer</button></div></div>' +
       '<p class="hint" style="text-align:center">Version ' + T.VERSION + ' · © Jérémy Bizeul / Vigie-lance</p>';
 
+    T.$('#kpiBox').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-kpi]'); if (!b) return;
+      var k = b.getAttribute('data-kpi'); kpiSel = kpiSel === k ? '' : k; renderBilan();
+    });
+    T.$('#kpiDetail').addEventListener('click', function (e) {
+      if (e.target.closest('#kpiClose')) { kpiSel = ''; renderBilan(); return; }
+      var r = e.target.closest('[data-kh]'); if (r) openSheet(r.getAttribute('data-kh'));
+    });
+    T.$('#repSeuil').addEventListener('change', function () {
+      var n = parseInt(this.value, 10);
+      if (!(n >= 1)) { this.value = T.store.getParams().rep; return; }
+      T.store.setRep(n); refresh(); T.toast('Seuil : plus de ' + n + ' passages');
+    });
+    T.$('#repBox').addEventListener('click', function (e) {
+      var r = e.target.closest('[data-rep]');
+      if (r) openSheet(r.getAttribute('data-rep'));
+    });
     T.$('#btnSyNow').addEventListener('click', function () {
       if (!T.sync.isOn()) { T.toast('Non connecté'); return; }
       T.sync.now();
@@ -324,6 +347,29 @@
     });
   }
 
+  // Détail d'un bloc du Bilan : liste des habitations par quartier
+  var kpiSel = '';
+  function kpiMatch(h, k) {
+    if (k === 'all') return true;
+    if (k === 'over') return T.store.overRep(h);
+    if (k === 'repasser_hors') return h.status === 'repasser' && !T.store.overRep(h);
+    return h.status === k;
+  }
+  function renderKpiDetail() {
+    var box = T.$('#kpiDetail'); if (!box) return;
+    if (!kpiSel) { box.innerHTML = ''; return; }
+    var list = T.store.all().filter(function (h) { return kpiMatch(h, kpiSel); }), by = {};
+    list.forEach(function (h) { var q = (T.quartierOf && T.quartierOf(h.street)) || 'Hors quartier'; (by[q] = by[q] || []).push(h); });
+    var names = Object.keys(by).sort(function (a, b) { return a === 'Hors quartier' ? 1 : b === 'Hors quartier' ? -1 : a.localeCompare(b); });
+    box.innerHTML = '<div class="card"><h3>' + list.length + ' habitation(s) par quartier <button type="button" class="btn-sec" id="kpiClose" style="float:right;padding:2px 10px">Fermer</button></h3>' +
+      (names.length ? names.map(function (q) {
+        return '<p style="margin:10px 0 4px"><b>' + T.esc(q) + '</b> · ' + by[q].length + '</p><table>' + by[q].sort(function (a, b) {
+          return (a.street + ' ' + String(a.number).padStart(5, '0')).localeCompare(b.street + ' ' + String(b.number).padStart(5, '0')); }).map(function (h) {
+          return '<tr data-kh="' + h.id + '" style="cursor:pointer"><td>' + T.esc(h.street + ' ' + h.number + (h.unit ? ' · ' + h.unit : '')) + '</td><td>' + (h.visits || []).length + ' pass.</td></tr>';
+        }).join('') + '</table>';
+      }).join('') : '<p class="hint">Aucune habitation.</p>') + '</div>';
+  }
+
   function renderBilan() {
     (function () {
       var i = T.sync.backupInfo(), el = T.$('#bkInfo');
@@ -331,11 +377,28 @@
       el.textContent = !T.sync.isOn() ? '' : i.skipped ? '⚠ Sauvegarde suspendue : le nombre d\'adresses a fortement baissé. La dernière bonne copie est conservée.' :
         i.at ? 'Dernière sauvegarde de cet appareil : ' + new Date(i.at).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) + ' (' + i.n + ' adresses)' : 'Pas encore de sauvegarde envoyée depuis cet appareil.';
     })();
+    (function () {
+      var seuil = T.store.getParams().rep, inp = T.$('#repSeuil');
+      T.$('#repN').textContent = seuil;
+      if (inp && document.activeElement !== inp) inp.value = seuil;
+      var l = T.store.manyVisited();
+      T.$('#repBox').innerHTML = l.length
+        ? '<p style="margin:0 0 6px"><b>' + l.length + '</b> habitation(s) en rose sur la carte (non terminées)</p>' +
+          '<table><tr><th>Adresse</th><th>Passages</th><th>Statut</th></tr>' + l.map(function (h) {
+            return '<tr data-rep="' + h.id + '" style="cursor:pointer"><td>' + T.esc(h.street + ' ' + h.number + (h.unit ? ' · ' + h.unit : '')) + '</td><td>' + h.visits.length + '</td><td>' + T.esc(T.STATUS[h.status].label) + '</td></tr>';
+          }).join('') + '</table>'
+        : '<p class="hint">Aucune habitation non terminée visitée plus de ' + seuil + ' fois.</p>';
+    })();
     var s = T.store.stats();
-    var kpis = [['Habitations', s.total, '#1d2024']].concat(T.STATUS_ORDER.map(function (k) { return [T.STATUS[k].label, s[k], T.STATUS[k].color]; }));
+    var allH = T.store.all(), nOver = T.store.manyVisited().length, seuil = T.store.getParams().rep;
+    var kpis = [['Habitations', s.total, '#1d2024', 'all']].concat(T.STATUS_ORDER.map(function (k) { return [T.STATUS[k].label, s[k], T.STATUS[k].color, k]; }));
+    kpis.push(['À repasser (général)', s.repasser, '#f0952b', 'repasser']);
+    kpis.push(['À repasser (sans les + de ' + seuil + ' passages)', s.repasser - allH.filter(function (h) { return h.status === 'repasser' && T.store.overRep(h); }).length, '#f0952b', 'repasser_hors']);
+    kpis.push(['Repassées plus de ' + seuil + ' fois', nOver, '#ec4899', 'over']);
     T.$('#kpiBox').innerHTML = kpis.map(function (k) {
-      return '<div class="kpi" style="border-left-color:' + k[2] + '"><b>' + k[1] + '</b><span>' + T.esc(k[0]) + '</span></div>';
+      return '<div class="kpi" data-kpi="' + k[3] + '" style="border-left-color:' + k[2] + ';cursor:pointer' + (kpiSel === k[3] ? ';outline:2px solid ' + k[2] : '') + '"><b>' + k[1] + '</b><span>' + T.esc(k[0]) + '</span></div>';
     }).join('');
+    renderKpiDetail();
     T.$('#barBox').innerHTML = s.total ? T.STATUS_ORDER.map(function (k) {
       return '<i style="width:' + (100 * s[k] / s.total) + '%;background:' + T.STATUS[k].color + '"></i>';
     }).join('') : '';
@@ -359,7 +422,8 @@
       ? '<table><tr><th>Secteur</th><th>Passé</th><th>À repasser</th><th>Refus</th><th>Inhab.</th><th>Reste</th></tr>' +
         sk.sort(function (a, b) { return a === 'Hors secteur' ? 1 : b === 'Hors secteur' ? -1 : a.localeCompare(b, 'fr'); }).map(function (k) {
           var x = bs[k];
-          return '<tr><td>' + T.esc(k) + ' <small>(' + (x.total - x.todo) + '/' + x.total + ')</small></td><td>' + x.passe + '</td><td>' + x.repasser + '</td><td>' + x.refus + '</td><td>' + x.inhabite + '</td><td>' + x.todo + '</td></tr>';
+          var ow = (T.store.sectors().filter(function (z) { return z.name === k; })[0] || {}).owner;
+          return '<tr><td>' + T.esc(k) + (ow ? ' <em>(' + T.esc(ow) + ')</em>' : '') + ' <small>(' + (x.total - x.todo) + '/' + x.total + ')</small></td><td>' + x.passe + '</td><td>' + x.repasser + '</td><td>' + x.refus + '</td><td>' + x.inhabite + '</td><td>' + x.todo + '</td></tr>';
         }).join('') + '</table>'
       : '<p class="hint">Aucun secteur créé : Liste → Secteurs.</p>';
     T.$('#accountTxt').textContent = T.sync.user() ? 'Connecté : ' + T.sync.user() : 'Non connecté';
@@ -376,7 +440,15 @@
     buildBilan();
     if (T.stats) T.stats.init();
     bindLogin();
+
     // La case « chien » s'enregistre tout de suite pour une habitation existante
+    T.$('#fPro').addEventListener('change', function () {
+      T.$('#rowHours').classList.toggle('hidden', !this.checked);
+      if (cur && cur.id) { T.store.update(cur.id, { pro: this.checked, hours: this.checked ? T.$('#fHours').value.trim() : '' }); T.toast(this.checked ? '🏪 Professionnel noté' : 'Professionnel retiré'); }
+    });
+    T.$('#fHours').addEventListener('change', function () {
+      if (cur && cur.id && T.$('#fPro').checked) T.store.update(cur.id, { hours: this.value.trim() });
+    });
     T.$('#fFF').addEventListener('change', function () {
       if (cur && cur.id) { T.store.update(cur.id, { ff: this.checked }); T.toast(this.checked ? '🧑‍🚒 Ancien pompier noté' : 'Ancien pompier retiré'); }
     });

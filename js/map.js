@@ -27,9 +27,10 @@
     var cnt = group.length > 1 ? '<b class="cnt">' + group.length + '</b>' : '';
     var dog = group.some(function (x) { return x.dog; }) ? '<i class="dogb">🐶</i>' : '';
     if (group.some(function (x) { return x.ff; })) dog += '<i class="dogb ffb">🧑‍🚒</i>';
+    if (group.some(function (x) { return x.pro; })) dog += '<i class="dogb prob">🏪</i>';
     return L.divIcon({
       className: '',
-      html: '<div class="pinw"><div class="pin s-' + st + '">' + txt + '</div>' + cnt + dog + '</div>',
+      html: '<div class="pinw"><div class="pin s-' + st + (group.some(function (x) { return T.store.overRep(x); }) ? ' rep-many' : '') + '">' + txt + '</div>' + cnt + dog + '</div>',
       iconSize: [28, 28], iconAnchor: [14, 14]
     });
   }
@@ -94,7 +95,7 @@
   }
 
   function init() {
-    map = L.map('map', { zoomControl: false }).setView([48.2, -3.5], 9);
+    map = L.map('map', { zoomControl: false }).setView([48.1, -3.99], 13);
     L.control.zoom({ position: 'bottomleft' }).addTo(map);
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
