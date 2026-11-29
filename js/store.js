@@ -422,19 +422,26 @@
     getParams: function () {
       var p = state.params || {};
       function num(v, d) { v = parseFloat(String(v).replace(',', '.')); return isNaN(v) || v < 0 ? d : v; }
-      return { rate: num(p.rate, 0.8), fixe: num(p.fixe, 20), nb: Math.max(1, parseInt(p.nb, 10) || 3), rep: Math.max(1, parseInt(p.rep, 10) || 3), set: !!state.params };
+      return { rate: num(p.rate, 0.8), fixe: num(p.fixe, 20), nb: Math.max(1, parseInt(p.nb, 10) || 3), rep: Math.max(1, parseInt(p.rep, 10) || 3), objEur: num(p.objEur, 0), objCal: Math.round(num(p.objCal, 0)), set: !!state.params };
     },
     setParams: function (rate, fixe, nb) {
-      var rep0 = T.store.getParams().rep;
-      state.params = { rate: rate, fixe: fixe, nb: nb, rep: rep0, updated: new Date().toISOString() };
+      var o = T.store.getParams();
+      state.params = { rate: rate, fixe: fixe, nb: nb, rep: o.rep, objEur: o.objEur, objCal: o.objCal, updated: new Date().toISOString() };
       var ok = T.store.getParams();                       // valeurs corrigées si saisie invalide
-      state.params = { rate: ok.rate, fixe: ok.fixe, nb: ok.nb, rep: ok.rep, updated: state.params.updated };
+      state.params = { rate: ok.rate, fixe: ok.fixe, nb: ok.nb, rep: ok.rep, objEur: ok.objEur, objCal: ok.objCal, updated: state.params.updated };
       save();
     },
     // Seuil « déjà repassé » (partagé) : une maison non terminée est en rose au-delà de ce nombre de passages
     setRep: function (n) {
       var ok = T.store.getParams();
-      state.params = { rate: ok.rate, fixe: ok.fixe, nb: ok.nb, rep: Math.max(1, parseInt(n, 10) || 3), updated: new Date().toISOString() };
+      state.params = { rate: ok.rate, fixe: ok.fixe, nb: ok.nb, rep: Math.max(1, parseInt(n, 10) || 3), objEur: ok.objEur, objCal: ok.objCal, updated: new Date().toISOString() };
+      save();
+    },
+    // Objectifs de la campagne (partagés) : somme à atteindre (€, ex. celle de l'an dernier) et nombre de calendriers à vendre
+    setObjectifs: function (eur, cal) {
+      var ok = T.store.getParams();
+      function n(v) { v = parseFloat(String(v).replace(',', '.')); return isNaN(v) || v < 0 ? 0 : v; }
+      state.params = { rate: ok.rate, fixe: ok.fixe, nb: ok.nb, rep: ok.rep, objEur: n(eur), objCal: Math.round(n(cal)), updated: new Date().toISOString() };
       save();
     },
     // Vrai si le logement a été visité plus de « seuil » fois et n'est pas terminé (statut ≠ passé)

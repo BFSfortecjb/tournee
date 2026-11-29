@@ -246,6 +246,11 @@
         '<div id="repBox"></div></div>' +
       '<div class="grid" id="kpiBox"></div><div id="kpiDetail"></div>' +
       '<div class="card"><h3>Avancement</h3><div class="bar" id="barBox"></div><small id="barTxt" class="hint"></small></div>' +
+      '<div class="card"><h3>Objectifs de la campagne</h3>' +
+        '<div id="gaugeCal"></div><div id="gaugeEur"></div>' +
+        '<div class="rep-line" style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px"><label>Objectif calendriers <input id="objCal" type="number" min="0" inputmode="numeric" style="width:80px"></label>' +
+        '<label>Objectif € <input id="objEur" type="number" min="0" step="1" inputmode="decimal" style="width:90px"></label></div>' +
+        '<small class="hint">Objectif € : la somme récoltée l\'an dernier. Partagé entre tous les comptes.</small></div>' +
       '<div class="card"><h3>Par équipe</h3><div id="teamBox"></div></div>' +
       '<div class="card"><h3>Par secteur</h3><div id="sectorBox2"></div></div>' +
       '<div class="card"><h3>Passages (nombre de visites)</h3><div id="visitBox"></div></div>' +
@@ -265,6 +270,11 @@
         '<button id="btnReset" class="btn-danger" type="button">Tout effacer</button></div></div>' +
       '<p class="hint" style="text-align:center">Version ' + T.VERSION + ' · © Jérémy Bizeul / Vigie-lance</p>';
 
+    ['#objCal', '#objEur'].forEach(function (id) {
+      T.$(id).addEventListener('change', function () {
+        T.store.setObjectifs(T.$('#objEur').value, T.$('#objCal').value); refresh(); T.toast('Objectifs enregistrés');
+      });
+    });
     T.$('#repSeuil').addEventListener('change', function () {
       var n = parseInt(this.value, 10);
       if (!(n >= 1)) { this.value = T.store.getParams().rep; return; }
@@ -394,6 +404,21 @@
       return '<i style="width:' + (100 * s[k] / s.total) + '%;background:' + T.STATUS[k].color + '"></i>';
     }).join('') : '';
     var done = s.total ? Math.round(100 * (s.total - s.todo) / s.total) : 0;
+    (function () {
+      var f = T.store.finance().all, p = T.store.getParams();
+      var eur = f.total;
+      function gauge(id, titre, val, obj, fmt) {
+        var pct = obj > 0 ? Math.round(100 * val / obj) : 0, w = Math.min(100, pct);
+        T.$(id).innerHTML = '<div style="display:flex;justify-content:space-between;font-size:13px;margin-top:6px"><span>' + titre + '</span><b>' + (obj > 0 ? pct + ' %' : 'objectif à saisir') + '</b></div>' +
+          '<div class="bar"><i style="width:' + w + '%;background:' + (pct >= 100 ? '#2e9e4f' : '#1a73e8') + '"></i></div>' +
+          '<small class="hint">' + fmt(val) + (obj > 0 ? ' sur ' + fmt(obj) + (val > obj ? ' (objectif dépassé)' : ' · reste ' + fmt(obj - val)) : '') + '</small>';
+      }
+      gauge('#gaugeCal', 'Calendriers vendus', f.sold, p.objCal, function (v) { return Math.round(v) + ' calendrier(s)'; });
+      gauge('#gaugeEur', 'Somme récoltée', eur, p.objEur, function (v) { return (Math.round(v * 100) / 100).toLocaleString('fr-FR') + ' €'; });
+      var ic = T.$('#objCal'), ie = T.$('#objEur');
+      if (ic && document.activeElement !== ic) ic.value = p.objCal || '';
+      if (ie && document.activeElement !== ie) ie.value = p.objEur || '';
+    })();
     T.$('#barTxt').textContent = done + ' % des habitations visitées';
     var vs = T.store.visitStats();
     T.$('#visitBox').innerHTML = vs.total

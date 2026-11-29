@@ -9,7 +9,7 @@
   // Identité de la tournée (titre des exports et du bordereau)
   T.TOURNEE = { num: 5, titre: 'Tournée de calendriers n°5', commune: 'Bannalec' };
 
-  T.VERSION = '0.29-test';
+  T.VERSION = '0.30-test';
   T.GLOBAL = 'Tous';   // comptage global : toutes personnes, tous jours
 
   T.STATUS = {
